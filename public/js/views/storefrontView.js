@@ -1,7 +1,21 @@
-export async function renderStorefrontView(root, ctx, slugParam, query) {
+export async function renderStorefrontView(root, ctx, slugParam, query, viewOpts = {}) {
   const { merchant: initialMerchant } = await ctx.api(`/api/merchants/${slugParam}`);
   let merchant = initialMerchant;
   ctx.subscribeMerchant(merchant.slug);
+
+  const memberStorageKey = `kopitiam_member_${merchant.slug}`;
+  const ordersStorageKey = `kopitiam_orders_${merchant.slug}`;
+
+  const loadJson = (k, fallback) => {
+    try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fallback; } catch (_) { return fallback; }
+  };
+  const saveJson = (k, val) => {
+    try { localStorage.setItem(k, JSON.stringify(val)); } catch (_) {}
+  };
+
+  const savedMember = loadJson(memberStorageKey, null);
+  const savedOrderIds = loadJson(ordersStorageKey, []);
+  const latestSavedOrder = (merchant.orders || []).find((o) => savedOrderIds.includes(o.id)) || null;
 
   const tableFromUrl = query.get('table') || 'T01';
   const state = {
@@ -12,12 +26,30 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
     activeCatId: 'all',
     voucherCode: '',
     cart: [],
-    member: null,
-    activeOrder: null
+    member: savedMember,
+    orderIds: Array.isArray(savedOrderIds) ? savedOrderIds : [],
+    activeOrder: latestSavedOrder
   };
 
   const applyTheme = () => {
     document.documentElement.style.setProperty('--brand', merchant.accentColor || '#FF5A1F');
+    document.title = `${merchant.name} — Order Online`;
+    const logoEl = document.getElementById('order-brand-mark');
+    const nameEl = document.getElementById('order-store-name');
+    const subEl = document.getElementById('order-store-sub');
+    const histBtn = document.getElementById('btn-order-history');
+    if (logoEl) logoEl.textContent = merchant.logoEmoji || '🍽️';
+    if (nameEl) nameEl.textContent = merchant.name;
+    if (subEl) {
+      subEl.textContent = state.channel === 'dine-in'
+        ? `Dine-In · Table ${state.tableNo}`
+        : `${state.channel === 'pickup' ? 'Self Pickup' : 'Delivery'} · ${merchant.prepTimeMin}m prep`;
+    }
+    if (histBtn) {
+      const myOrdersCount = (merchant.orders || []).filter((o) => state.orderIds.includes(o.id)).length;
+      histBtn.style.display = myOrdersCount > 0 ? 'inline-flex' : 'none';
+      histBtn.textContent = `🧾 Orders (${myOrdersCount})`;
+    }
   };
 
   const calcCartTotals = () => {
@@ -55,15 +87,15 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
             <div class="sf-store-title">
               <div class="sf-logo">${ctx.esc(merchant.logoEmoji || '🍽️')}</div>
               <div>
-                <h1 style="font-size:24px;font-weight:800;line-height:1.15">${ctx.esc(merchant.name)}</h1>
-                <p style="font-size:13.5px;opacity:0.9;margin-top:4px">${ctx.esc(merchant.tagline)}</p>
+                <h1 class="sf-title-h1">${ctx.esc(merchant.name)}</h1>
+                <p style="font-size:13px;opacity:0.92;margin-top:3px">${ctx.esc(merchant.tagline)}</p>
               </div>
             </div>
-            <a href="/merchant/${merchant.slug}" class="sf-glass-pill" data-nav="/merchant/${merchant.slug}">⚙️ Merchant Menu Settings</a>
+            ${!viewOpts.standalone ? `<a href="/merchant/${merchant.slug}" class="sf-glass-pill" data-nav="/merchant/${merchant.slug}">⚙️ Merchant Settings</a>` : ''}
           </div>
           <div class="sf-meta-pills">
-            <span class="sf-glass-pill">★ ${merchant.rating} Rated</span>
-            <span class="sf-glass-pill">⏱️ ~${merchant.prepTimeMin} min prep</span>
+            <span class="sf-glass-pill">★ ${merchant.rating}</span>
+            <span class="sf-glass-pill">⏱️ ~${merchant.prepTimeMin}m</span>
             <span class="sf-glass-pill">🕒 ${ctx.esc(merchant.openHours)}</span>
             <span class="sf-glass-pill">📍 ${ctx.esc(merchant.city)}</span>
           </div>
@@ -72,20 +104,20 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
         ${state.activeOrder ? renderOrderTrackerHtml(state.activeOrder) : ''}
 
         <div class="card sf-control-bar">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <div class="sf-channel-group">
             <div class="channel-tabs">
               ${merchant.channels?.dineIn !== false ? `<button class="channel-btn ${state.channel === 'dine-in' ? 'active' : ''}" data-chan="dine-in">🍽️ Dine-In</button>` : ''}
-              ${merchant.channels?.pickup !== false ? `<button class="channel-btn ${state.channel === 'pickup' ? 'active' : ''}" data-chan="pickup">🛍️ Self Pickup</button>` : ''}
+              ${merchant.channels?.pickup !== false ? `<button class="channel-btn ${state.channel === 'pickup' ? 'active' : ''}" data-chan="pickup">🛍️ Pickup</button>` : ''}
               ${merchant.channels?.delivery !== false ? `<button class="channel-btn ${state.channel === 'delivery' ? 'active' : ''}" data-chan="delivery">🛵 Delivery</button>` : ''}
             </div>
             ${state.channel === 'dine-in' ? `
-              <select id="sf-table-sel" class="select" style="width:auto;padding:5px 10px;font-size:13px;font-weight:700">
+              <select id="sf-table-sel" class="select sf-table-select" aria-label="Select table number">
                 ${Array.from({ length: merchant.tableCount || 12 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`).map((t) => `<option value="${t}" ${t === state.tableNo ? 'selected' : ''}>Table ${t}</option>`).join('')}
               </select>
             ` : ''}
           </div>
-          <button id="btn-member-signin" class="btn btn-sm">
-            ${state.member ? `🏅 ${ctx.esc(state.member.name)} · ${state.member.points} pts` : '🏅 Member Rewards'}
+          <button id="btn-member-signin" class="btn btn-sm sf-member-btn">
+            ${state.member ? `🏅 ${ctx.esc(state.member.name)} · ${state.member.points} pts` : '🏅 Member Login / Rewards'}
           </button>
         </div>
 
@@ -93,28 +125,28 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
           <div class="voucher-strip">
             ${merchant.vouchers.filter((v) => v.active).map((v) => `
               <button class="voucher-chip ${state.voucherCode === v.code ? 'applied' : ''}" data-apply-vch="${v.code}">
-                🎟️ ${ctx.esc(v.code)} · ${v.discountType === 'percent' ? `${v.value}% OFF` : `${merchant.currency}${v.value} OFF`} ${state.voucherCode === v.code ? '✓ Applied' : ''}
+                🎟️ ${ctx.esc(v.code)} · ${v.discountType === 'percent' ? `${v.value}% OFF` : `${merchant.currency}${v.value} OFF`} ${state.voucherCode === v.code ? '✓' : ''}
               </button>
             `).join('')}
           </div>
         ` : ''}
 
-        <div class="sf-sticky-nav">
+        <div class="sf-sticky-nav ${viewOpts.standalone ? 'standalone' : ''}">
           <div class="cat-pills">
             <button class="cat-pill ${state.activeCatId === 'all' ? 'active' : ''}" data-sf-cat="all">All Menu</button>
             ${activeCats.map((c) => `
               <button class="cat-pill ${state.activeCatId === c.id ? 'active' : ''}" data-sf-cat="${c.id}">${ctx.esc(c.icon)} ${ctx.esc(c.name)}</button>
             `).join('')}
           </div>
-          <div style="display:flex;gap:6px;align-items:center">
-            <select id="sf-tag-filter" class="select" style="width:auto;padding:6px 10px;font-size:12.5px">
+          <div class="sf-filter-controls">
+            <select id="sf-tag-filter" class="select sf-tag-select" aria-label="Filter by dietary preference">
               <option value="all" ${state.tagFilter === 'all' ? 'selected' : ''}>All Dietary</option>
               <option value="Popular" ${state.tagFilter === 'Popular' ? 'selected' : ''}>🔥 Popular</option>
               <option value="Halal" ${state.tagFilter === 'Halal' ? 'selected' : ''}>🌙 Halal</option>
               <option value="Spicy" ${state.tagFilter === 'Spicy' ? 'selected' : ''}>🌶️ Spicy</option>
               <option value="Veg" ${state.tagFilter === 'Veg' ? 'selected' : ''}>🥗 Veg</option>
             </select>
-            <input id="sf-search" class="input" style="width:170px;padding:6px 10px;font-size:13px" type="search" value="${ctx.esc(state.search)}" placeholder="Search dishes..." />
+            <input id="sf-search" class="input sf-search-input" type="search" value="${ctx.esc(state.search)}" placeholder="Search dishes..." />
           </div>
         </div>
 
@@ -151,13 +183,18 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
             </section>
           `;
         }).join('') || `<div class="card" style="padding:36px;text-align:center;color:var(--muted)">No matching dishes found. Try clearing your filter.</div>`}
+
+        <footer class="sf-footer">
+          <span>Powered by <strong>Kopitiam Menu Hub</strong></span>
+          <a href="/merchant/${merchant.slug}" class="sf-footer-link">Store Owner Portal ↗</a>
+        </footer>
       </div>
 
       ${totalQty > 0 ? `
-        <div class="floating-cart-bar" id="floating-cart-bar">
+        <div class="floating-cart-bar" id="floating-cart-bar" role="button" tabindex="0">
           <div>
-            <strong>🛒 ${totalQty} item${totalQty > 1 ? 's' : ''} in tray</strong>
-            <div style="font-size:12px;opacity:0.8">${state.channel === 'dine-in' ? `Table ${state.tableNo}` : state.channel.toUpperCase()} · Tap to review &amp; checkout</div>
+            <strong>🛒 ${totalQty} item${totalQty > 1 ? 's' : ''}</strong>
+            <div style="font-size:12px;opacity:0.85">${state.channel === 'dine-in' ? `Table ${state.tableNo}` : state.channel.toUpperCase()} · Tap to checkout</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
             <strong>${merchant.currency} ${totals.total.toFixed(2)}</strong>
@@ -172,7 +209,7 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
 
   function renderOrderTrackerHtml(ord) {
     const steps = [
-      { k: 'pending', label: '1. Order Sent' },
+      { k: 'pending', label: '1. Sent' },
       { k: 'preparing', label: '2. Cooking' },
       { k: 'ready', label: '3. Ready!' },
       { k: 'completed', label: '4. Served' }
@@ -182,10 +219,13 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
       <div class="card order-tracker-card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <div>
-            <strong style="font-size:16px">🧾 Live Order ${ctx.esc(ord.orderNo)} · ${ctx.esc(ord.tableNo)}</strong>
-            <div style="font-size:12.5px;color:var(--muted)">Total ${merchant.currency} ${Number(ord.total).toFixed(2)} · Earned +${ord.earnedPoints} Loyalty Pts</div>
+            <strong style="font-size:15.5px">🧾 Live Order ${ctx.esc(ord.orderNo)} · ${ctx.esc(ord.tableNo)}</strong>
+            <div style="font-size:12.5px;color:var(--muted)">${merchant.currency} ${Number(ord.total).toFixed(2)} · +${ord.earnedPoints} Loyalty Pts</div>
           </div>
-          <button id="btn-rate-order" class="btn btn-sm">${ord.rating ? `Rated ${ord.rating}★` : '⭐ Rate Meal'}</button>
+          <div style="display:flex;gap:6px">
+            <button id="btn-receipt-view" class="btn btn-sm">Receipt</button>
+            <button id="btn-rate-order" class="btn btn-sm">${ord.rating ? `${ord.rating}★ Rated` : '⭐ Rate'}</button>
+          </div>
         </div>
         <div class="stepper">
           ${steps.map((s, si) => `<div class="step-node ${si <= idx ? 'done' : ''}">${s.label}</div>`).join('')}
@@ -221,21 +261,34 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
     });
 
     root.querySelector('#floating-cart-bar')?.addEventListener('click', openCheckoutModal);
+    document.getElementById('btn-order-history')?.addEventListener('click', openOrderHistoryModal);
+    root.querySelector('#btn-receipt-view')?.addEventListener('click', openOrderHistoryModal);
 
     root.querySelector('#btn-member-signin')?.addEventListener('click', () => {
       ctx.openModal(`
-        <div class="modal-head"><h2>🏅 Loyalty Member Rewards</h2><button class="close-btn" data-close-modal>✕</button></div>
+        <div class="modal-head"><h2>🏅 Member Rewards</h2><button class="close-btn" data-close-modal>✕</button></div>
         <form id="member-form" style="display:flex;flex-direction:column;gap:12px">
-          <div class="field"><label>Mobile Phone Number</label><input name="phone" class="input" placeholder="e.g. 0123456789" value="${ctx.esc(state.member?.phone || '')}" required /></div>
+          <div class="field"><label>Mobile Phone Number</label><input name="phone" class="input" type="tel" placeholder="e.g. 0123456789" value="${ctx.esc(state.member?.phone || '')}" required /></div>
           <p style="font-size:12.5px;color:var(--muted)">Try <strong>0123456789</strong> (demo Gold member) or enter your phone to earn 1 pt per ${merchant.currency}1 spent.</p>
-          <button type="submit" class="btn btn-primary">Check Points ✓</button>
+          <div style="display:flex;gap:8px">
+            ${state.member ? `<button type="button" id="btn-member-logout" class="btn">Sign Out</button>` : ''}
+            <button type="submit" class="btn btn-primary" style="flex:1">Check Points &amp; Sign In ✓</button>
+          </div>
         </form>
       `, (modalEl) => {
+        modalEl.querySelector('#btn-member-logout')?.addEventListener('click', () => {
+          state.member = null;
+          saveJson(memberStorageKey, null);
+          ctx.closeModal();
+          ctx.toast('Signed out of Member Rewards');
+          render();
+        });
         modalEl.querySelector('#member-form').addEventListener('submit', async (ev) => {
           ev.preventDefault();
           const phone = ev.target.phone.value.trim();
           const out = await ctx.api(`/api/merchants/${merchant.slug}/member?phone=${encodeURIComponent(phone)}`);
-          state.member = out.member || { phone, name: 'New Member', points: 0, tier: 'Bronze' };
+          state.member = out.member || { phone, name: 'Member Guest', points: 0, tier: 'Bronze' };
+          saveJson(memberStorageKey, state.member);
           ctx.closeModal();
           ctx.toast(`Welcome ${state.member.name} (${state.member.points} pts)`);
           render();
@@ -246,7 +299,7 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
     root.querySelector('#btn-rate-order')?.addEventListener('click', () => {
       if (!state.activeOrder) return;
       ctx.openModal(`
-        <div class="modal-head"><h2>⭐ Rate Your Experience</h2><button class="close-btn" data-close-modal>✕</button></div>
+        <div class="modal-head"><h2>⭐ Rate Your Meal</h2><button class="close-btn" data-close-modal>✕</button></div>
         <form id="review-form" style="display:flex;flex-direction:column;gap:12px">
           <div class="field"><label>Star Rating</label>
             <select name="rating" class="select">
@@ -269,6 +322,54 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
           state.activeOrder = out.order;
           ctx.closeModal();
           ctx.toast('Thank you for your review!');
+          render();
+        });
+      });
+    });
+  }
+
+  function openOrderHistoryModal() {
+    const myOrders = (merchant.orders || []).filter((o) => state.orderIds.includes(o.id));
+    ctx.openModal(`
+      <div class="modal-head"><h2>🧾 My Orders &amp; Receipts</h2><button class="close-btn" data-close-modal>✕</button></div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        ${myOrders.length === 0 ? `<p style="color:var(--muted);font-size:13.5px">No recent orders placed from this device yet.</p>` : myOrders.map((o) => `
+          <div class="card" style="padding:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <strong>${ctx.esc(o.orderNo)} · ${ctx.esc(o.tableNo)}</strong>
+              <span class="badge ${o.status === 'ready' || o.status === 'completed' ? 'badge-green' : 'badge-orange'}">${o.status.toUpperCase()}</span>
+            </div>
+            <div style="font-size:13px;color:var(--muted);margin-bottom:8px">
+              ${o.items.map((it) => `${it.qty}× ${ctx.esc(it.name)}`).join(', ')}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong>${merchant.currency} ${Number(o.total).toFixed(2)}</strong>
+              <button class="btn btn-sm btn-primary" data-reorder-id="${o.id}">🔁 Order Again</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `, (modalEl) => {
+      modalEl.querySelectorAll('[data-reorder-id]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const ord = myOrders.find((x) => x.id === b.dataset.reorderId);
+          if (!ord) return;
+          ord.items.forEach((line) => {
+            const dbItem = merchant.items.find((i) => i.id === line.itemId);
+            if (!dbItem || !dbItem.available) return;
+            state.cart.push({
+              itemId: dbItem.id,
+              name: dbItem.name,
+              emoji: dbItem.emoji,
+              qty: line.qty,
+              unitTotal: dbItem.price,
+              modifierOptionIds: [],
+              modLabels: [],
+              note: line.note || ''
+            });
+          });
+          ctx.closeModal();
+          ctx.toast('Previous items added back to tray!');
           render();
         });
       });
@@ -306,11 +407,11 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
         <div class="field" style="margin-bottom:14px"><label>Special Kitchen Note</label><input name="note" class="input" placeholder="e.g. No peanuts, extra hot..." /></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
           <div style="display:flex;align-items:center;gap:10px">
-            <button type="button" class="btn btn-sm" id="cust-minus">−</button>
-            <strong id="cust-qty">1</strong>
-            <button type="button" class="btn btn-sm" id="cust-plus">+</button>
+            <button type="button" class="btn btn-sm" id="cust-minus" style="min-width:40px;min-height:40px">−</button>
+            <strong id="cust-qty" style="min-width:20px;text-align:center">1</strong>
+            <button type="button" class="btn btn-sm" id="cust-plus" style="min-width:40px;min-height:40px">+</button>
           </div>
-          <button type="submit" class="btn btn-primary" style="flex:1" id="cust-add-btn">Add to Tray · ${merchant.currency} ${Number(item.price).toFixed(2)}</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;min-height:44px" id="cust-add-btn">Add · ${merchant.currency} ${Number(item.price).toFixed(2)}</button>
         </div>
       </form>
     `, (modalEl) => {
@@ -319,7 +420,7 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
         const checked = Array.from(form.querySelectorAll('input:checked'));
         const delta = checked.reduce((s, el) => s + (Number(el.dataset.delta) || 0), 0);
         modalEl.querySelector('#cust-qty').textContent = String(qty);
-        modalEl.querySelector('#cust-add-btn').textContent = `Add to Tray · ${merchant.currency} ${((item.price + delta) * qty).toFixed(2)}`;
+        modalEl.querySelector('#cust-add-btn').textContent = `Add · ${merchant.currency} ${((item.price + delta) * qty).toFixed(2)}`;
       };
       form.addEventListener('change', refreshBtn);
       modalEl.querySelector('#cust-minus').addEventListener('click', () => { if (qty > 1) { qty--; refreshBtn(); } });
@@ -352,7 +453,7 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
   function openCheckoutModal() {
     const totals = calcCartTotals();
     ctx.openModal(`
-      <div class="modal-head"><h2>🛒 Confirm Order (${state.channel === 'dine-in' ? `Table ${state.tableNo}` : state.channel.toUpperCase()})</h2><button class="close-btn" data-close-modal>✕</button></div>
+      <div class="modal-head"><h2>🛒 Checkout (${state.channel === 'dine-in' ? `Table ${state.tableNo}` : state.channel.toUpperCase()})</h2><button class="close-btn" data-close-modal>✕</button></div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
         ${state.cart.map((c, idx) => `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:var(--surface-soft)">
@@ -372,7 +473,7 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
       <form id="checkout-form" style="display:flex;flex-direction:column;gap:12px">
         <div class="form-grid-2">
           <div class="field"><label>Your Name</label><input name="customerName" class="input" value="${ctx.esc(state.member?.name || 'Guest')}" required /></div>
-          <div class="field"><label>Phone (Earn Points)</label><input name="customerPhone" class="input" value="${ctx.esc(state.member?.phone || '')}" placeholder="0123456789" /></div>
+          <div class="field"><label>Phone (Earn Points)</label><input name="customerPhone" class="input" type="tel" value="${ctx.esc(state.member?.phone || '')}" placeholder="0123456789" /></div>
         </div>
         ${state.channel === 'delivery' ? `<div class="field"><label>Delivery Address *</label><input name="deliveryAddress" class="input" required placeholder="Unit, Street, Building..." /></div>` : ''}
         <div class="field"><label>Payment Method</label>
@@ -388,7 +489,7 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
           ${totals.deliveryFee > 0 ? `<div style="display:flex;justify-content:space-between"><span>Delivery Fee</span><span>${merchant.currency} ${totals.deliveryFee.toFixed(2)}</span></div>` : ''}
           <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-top:6px;padding-top:6px;border-top:1px solid var(--border)"><span>Grand Total</span><span>${merchant.currency} ${totals.total.toFixed(2)}</span></div>
         </div>
-        <button type="submit" class="btn btn-primary">Place Order Now ✓</button>
+        <button type="submit" class="btn btn-primary" style="min-height:46px">Place Order Now ✓</button>
       </form>
     `, (modalEl) => {
       modalEl.querySelectorAll('[data-rm-cart]').forEach((b) => {
@@ -402,11 +503,12 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
       modalEl.querySelector('#checkout-form').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const form = ev.target;
+        const phoneVal = form.customerPhone.value.trim();
         const payload = {
           channel: state.channel,
           tableNo: state.tableNo,
           customerName: form.customerName.value,
-          customerPhone: form.customerPhone.value,
+          customerPhone: phoneVal,
           deliveryAddress: form.deliveryAddress?.value || '',
           paymentMethod: form.paymentMethod.value,
           voucherCode: state.voucherCode,
@@ -414,9 +516,19 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
         };
         const out = await ctx.api(`/api/merchants/${merchant.slug}/orders`, { method: 'POST', body: payload });
         state.activeOrder = out.order;
+        state.orderIds = [out.order.id, ...state.orderIds.filter((id) => id !== out.order.id)].slice(0, 20);
+        saveJson(ordersStorageKey, state.orderIds);
+        if (phoneVal) {
+          const memOut = await ctx.api(`/api/merchants/${merchant.slug}/member?phone=${encodeURIComponent(phoneVal)}`).catch(() => null);
+          if (memOut?.member) {
+            state.member = memOut.member;
+            saveJson(memberStorageKey, state.member);
+          }
+        }
+        merchant.orders = [out.order, ...(merchant.orders || [])];
         state.cart = [];
         ctx.closeModal();
-        ctx.toast(`🎉 Order ${out.order.orderNo} sent straight to kitchen!`);
+        ctx.toast(`🎉 Order ${out.order.orderNo} sent to kitchen!`);
         render();
       });
     });
@@ -426,9 +538,13 @@ export async function renderStorefrontView(root, ctx, slugParam, query) {
     if (evName === 'merchant:updated' && payload?.slug === merchant.slug) {
       merchant = payload;
       render();
-    } else if (evName === 'order:updated' && payload?.slug === merchant.slug && state.activeOrder?.id === payload.order.id) {
-      state.activeOrder = payload.order;
-      ctx.toast(`Order ${payload.order.orderNo} status: ${payload.order.status.toUpperCase()}`);
+    } else if (evName === 'order:updated' && payload?.slug === merchant.slug) {
+      const idx = (merchant.orders || []).findIndex((o) => o.id === payload.order.id);
+      if (idx >= 0) merchant.orders[idx] = payload.order;
+      if (state.activeOrder?.id === payload.order.id) {
+        state.activeOrder = payload.order;
+        ctx.toast(`Order ${payload.order.orderNo} status: ${payload.order.status.toUpperCase()}`);
+      }
       render();
     }
   };

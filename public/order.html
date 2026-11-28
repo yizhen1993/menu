@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Order Online — Kopitiam Menu</title>
+  <link rel="stylesheet" href="/css/style.css?v=20261128c" />
+</head>
+<body class="standalone-order-body">
+  <header class="order-topbar" id="order-topbar">
+    <div class="order-topbar-inner" id="order-topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" id="order-brand-mark">☕</span>
+        <span class="brand-text">
+          <strong id="order-store-name">Loading Menu...</strong>
+          <small id="order-store-sub">Table QR Self-Ordering</small>
+        </span>
+      </div>
+      <div class="order-topbar-actions">
+        <button type="button" class="btn btn-sm" id="btn-order-history" style="display:none">🧾 Orders</button>
+        <span class="live-status" title="Real-time Kitchen Status Sync">
+          <span class="live-dot" id="live-dot"></span>
+          <span class="hide-xs" id="live-label">Live</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-root" class="order-main"></main>
+
+  <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-dialog sheet-dialog" id="modal-dialog" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/order.js?v=20261128c"></script>
+</body>
+</html>

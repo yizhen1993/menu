@@ -38,8 +38,13 @@ io.on('connection', (socket) => {
   });
 });
 
-// Clean multi-page SPA routes: /, /master, /merchant/:slug?, /m/:slug
-app.get(['/', '/master', '/merchant', '/merchant/:slug', '/m/:slug'], (req, res) => {
+// Standalone customer & member ordering page (/m/:slug)
+app.get(['/m/:slug', '/order/:slug'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'order.html'));
+});
+
+// Admin Hub SPA routes: /, /master, /merchant/:slug?
+app.get(['/', '/master', '/merchant', '/merchant/:slug'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 

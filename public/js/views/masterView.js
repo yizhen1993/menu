@@ -38,7 +38,7 @@ export async function renderMasterView(root, ctx) {
             <tbody id="master-tbody">
               ${list.map((m) => `
                 <tr data-search="${ctx.esc(`${m.name} ${m.cuisine} ${m.city} ${m.slug}`).toLowerCase()}">
-                  <td>
+                  <td data-label="Merchant">
                     <div style="display:flex;align-items:center;gap:10px">
                       <span class="mc-logo" style="width:40px;height:40px;font-size:20px;background:${m.accentColor}">${m.logoEmoji || '🍽️'}</span>
                       <div>
@@ -47,27 +47,27 @@ export async function renderMasterView(root, ctx) {
                       </div>
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Plan">
                     <select class="select" style="width:auto;padding:4px 8px;font-size:12.5px" data-plan-slug="${m.slug}">
                       ${['Starter', 'Pro', 'Enterprise'].map((p) => `<option value="${p}" ${m.plan === p ? 'selected' : ''}>${p}</option>`).join('')}
                     </select>
                     <div style="font-size:12px;color:var(--muted);margin-top:4px">${m.tableCount} QR tables</div>
                   </td>
-                  <td>
+                  <td data-label="Menu">
                     <strong>${m.itemCount}</strong> items
                     <div style="font-size:12px;color:var(--muted)">${m.categoryCount} categories</div>
                   </td>
-                  <td>
+                  <td data-label="Sales">
                     <strong>${m.currency} ${Number(m.totalRevenue || 0).toFixed(2)}</strong>
                     <div style="font-size:12px;color:var(--muted)">${m.orderCount} orders (${m.activeOrderCount} active)</div>
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <label class="switch" title="Toggle storefront active/paused">
                       <input type="checkbox" data-toggle-slug="${m.slug}" ${m.status === 'active' ? 'checked' : ''} />
                       <span class="slider"></span>
                     </label>
                   </td>
-                  <td>
+                  <td data-label="Actions">
                     <div style="display:flex;gap:6px;flex-wrap:wrap">
                       <a href="/merchant/${m.slug}" class="btn btn-sm" data-nav="/merchant/${m.slug}">🧑‍🍳 Menu Portal</a>
                       <a href="/m/${m.slug}?table=T01" class="btn btn-primary btn-sm" data-nav="/m/${m.slug}?table=T01">📱 Display Menu</a>

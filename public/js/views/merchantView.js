@@ -316,7 +316,7 @@ export async function renderMerchantView(root, ctx, slugParam) {
 
   function renderCategoriesTab(el) {
     el.innerHTML = `
-      <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:16px">
+      <div class="panel-grid-2">
         <div class="card" style="padding:18px">
           <div class="builder-toolbar">
             <h3>Menu Categories</h3>
@@ -537,7 +537,7 @@ export async function renderMerchantView(root, ctx, slugParam) {
 
   function renderSettingsTab(el) {
     el.innerHTML = `
-      <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start">
+      <div class="panel-grid-2">
         <form id="store-settings-form" class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
           <h3>⚙️ Storefront &amp; Ordering Settings</h3>
           <div class="form-grid-2">

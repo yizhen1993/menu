@@ -63,13 +63,20 @@ test('Kopitiam Menu Hub Master -> Merchant Menu Builder -> Customer Display Stor
     assert.equal(health.status, 'ok');
     assert.ok(health.merchantsCount >= 3);
 
-    // 2. Verify SPA routes serve cleanly
-    for (const route of ['/', '/master', '/merchant/kopipeng-kopitiam', '/m/kopipeng-kopitiam']) {
+    // 2. Verify Admin Hub routes & Standalone Member Ordering page serve cleanly
+    for (const route of ['/', '/master', '/merchant/kopipeng-kopitiam']) {
       const htmlRes = await fetch(`${baseUrl}${route}`);
       assert.equal(htmlRes.status, 200);
       const html = await htmlRes.text();
       assert.ok(html.includes('id="app-root"'));
+      assert.ok(html.includes('/js/app.js'));
     }
+    const orderResPage = await fetch(`${baseUrl}/m/kopipeng-kopitiam?table=T03`);
+    assert.equal(orderResPage.status, 200);
+    const orderHtml = await orderResPage.text();
+    assert.ok(orderHtml.includes('id="order-topbar"'));
+    assert.ok(orderHtml.includes('/js/order.js'));
+    assert.equal(orderHtml.includes('/master'), false, 'Standalone menu page omits Master Admin nav');
 
     // 3. Master Panel creates a brand new merchant
     const createRes = await fetch(`${baseUrl}/api/master/merchants`, {
