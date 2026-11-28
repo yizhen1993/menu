@@ -1,0 +1,19 @@
+services:
+  menu-app:
+    build: .
+    container_name: menu-app
+    restart: always
+    ports:
+      - "3017:3000"
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - DATA_DIR=/app/data
+    volumes:
+      - ./data:/app/data
+    networks:
+      - kopipeng-net
+
+networks:
+  kopipeng-net:
+    external: true
