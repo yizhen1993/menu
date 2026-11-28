@@ -52,7 +52,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
-    console.log(`[FeedMe Menu Hub] Running on http://${HOST}:${PORT}`);
+    console.log(`[Kopitiam Menu Hub] Running on http://${HOST}:${PORT}`);
   });
 }
 

@@ -5,7 +5,7 @@ export async function renderHomeView(root, ctx) {
   root.innerHTML = `
     <section class="hero-banner">
       <div>
-        <span class="hero-chip">✨ FeedMe-Grade Smart F&amp;B Ecosystem</span>
+        <span class="hero-chip">✨ Kopitiam Smart F&amp;B Ecosystem</span>
         <h1>All-in-One QR Menu, Merchant Studio &amp; Master Platform</h1>
         <p>Launch multi-branch restaurants in seconds from the Master Panel, configure menus, modifiers, schedules &amp; Table QRs inside the Merchant Portal, and serve sleek self-ordering menus to guests.</p>
         <div class="hero-actions">

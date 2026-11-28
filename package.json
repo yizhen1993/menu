@@ -1,7 +1,7 @@
 {
   "name": "menu",
   "version": "1.0.0",
-  "description": "FeedMe-inspired Cloud F&B POS, Master Merchant Admin, Menu Builder Portal & QR Self-Ordering Digital Menu",
+  "description": "Kopitiam Cloud F&B POS, Master Merchant Admin, Menu Builder Portal & QR Self-Ordering Digital Menu",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

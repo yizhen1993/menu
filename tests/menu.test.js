@@ -52,7 +52,7 @@ async function connectSocket(port) {
   });
 }
 
-test('FeedMe Menu Hub Master -> Merchant Menu Builder -> Customer Display Storefront & KDS E2E', async () => {
+test('Kopitiam Menu Hub Master -> Merchant Menu Builder -> Customer Display Storefront & KDS E2E', async () => {
   await new Promise((res) => server.listen(0, '127.0.0.1', res));
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;

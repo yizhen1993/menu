@@ -493,7 +493,7 @@ export async function renderMerchantView(root, ctx, slugParam) {
     el.innerHTML = `
       <div class="qr-grid">
         <div class="qr-tent">
-          <div class="badge badge-orange" style="margin-bottom:8px">FeedMe Table QR Ordering</div>
+          <div class="badge badge-orange" style="margin-bottom:8px">Kopitiam Table QR Ordering</div>
           <h3>${ctx.esc(merchant.logoEmoji)} ${ctx.esc(merchant.name)}</h3>
           <p style="font-size:13px;color:var(--muted)">Scan with camera to browse menu &amp; order</p>
           <div class="qr-svg-wrap" id="qr-svg-box">Loading QR...</div>

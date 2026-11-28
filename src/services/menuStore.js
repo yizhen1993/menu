@@ -863,7 +863,7 @@ class MenuStore {
       mem.tier = mem.points >= 400 ? 'Gold' : mem.points >= 150 ? 'Silver' : 'Bronze';
     }
 
-    const prefix = m.name.replace(/[^A-Z]/gi, '').slice(0, 2).toUpperCase() || 'FM';
+    const prefix = m.name.replace(/[^A-Z]/gi, '').slice(0, 2).toUpperCase() || 'KT';
     const order = {
       id: makeId('ord'),
       orderNo: `#${prefix}-${1001 + m.orders.length}`,

@@ -17,7 +17,7 @@ function createApiRouter(io) {
     res.json({
       status: 'ok',
       service: 'menu',
-      appName: process.env.APP_NAME || 'FeedMe Menu Hub',
+      appName: process.env.APP_NAME || 'Kopitiam Menu Hub',
       merchantsCount: menuStore.merchants.length,
       timestamp: Date.now()
     });
@@ -138,7 +138,7 @@ function createApiRouter(io) {
     res.json({ ok: true });
   });
 
-  // FeedMe AI Menu Copy & Upsell Generator
+  // Kopitiam AI Menu Copy & Upsell Generator
   router.post('/api/merchants/:slug/ai-copy', (req, res) => {
     const merchant = menuStore.getMerchantBySlugOrId(req.params.slug);
     const dishName = String(req.body?.name || 'House Special').trim();

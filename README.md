@@ -1,6 +1,6 @@
-# FeedMe Menu Hub (`menu`)
+# Kopitiam Menu Hub (`menu`)
 
-Cloud-based F&B POS, **Master Merchant Panel**, **Merchant Menu Portal & KDS**, and **Customer QR Self-Ordering Digital Menu** modeled after `feedme.vip`.
+Cloud-based F&B POS, **Master Merchant Panel**, **Merchant Menu Portal & KDS**, and **Customer QR Self-Ordering Digital Menu** for Kopitiam & smart hospitality merchants.
 
 ## Key Modules & Routes
 - `/` — Platform Storefront Directory & live capabilities overview
